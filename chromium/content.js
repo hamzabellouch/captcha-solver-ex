@@ -12,36 +12,45 @@
     while (Date.now() < end) {
       const res = typeof fnOrSelector === "function" ? fnOrSelector() : $(fnOrSelector);
       if (res) return res;
-      await sleep(200);
+      await sleep(100);
     }
     return null;
   }
 
+  function safeFocus(el) {
+    if (!el || typeof el.focus !== "function") return;
+    if (navigator.userActivation && !navigator.userActivation.isActive) return;
+    try {
+      el.focus({ preventScroll: true });
+    } catch {}
+  }
+
   function triggerClick(el) {
     if (!el) return;
-    el.focus();
+    safeFocus(el);
     const opts = { bubbles: true, cancelable: true, view: window };
     el.dispatchEvent(new PointerEvent("pointerdown", opts));
     el.dispatchEvent(new MouseEvent("mousedown", opts));
     el.dispatchEvent(new PointerEvent("pointerup", opts));
     el.dispatchEvent(new MouseEvent("mouseup", opts));
-    el.dispatchEvent(new MouseEvent("click", opts));
     el.click();
   }
 
   // ---- Settings Cache ----
   let config = {
     autoSolve: false,
-    humanCadence: true,
-    showStatusBadge: true
+    humanCadence: false,
+    showStatusBadge: false,
+    bframeChallengeVisible: false
   };
 
   async function loadConfig() {
     try {
-      const res = await browserAPI.storage.local.get(["autoSolve", "humanCadence", "showStatusBadge"]);
+      const res = await browserAPI.storage.local.get(["autoSolve", "humanCadence", "showStatusBadge", "bframeChallengeVisible"]);
       config.autoSolve = !!res.autoSolve;
-      config.humanCadence = res.humanCadence !== false;
-      config.showStatusBadge = res.showStatusBadge !== false;
+      config.humanCadence = !!res.humanCadence;
+      config.showStatusBadge = !!res.showStatusBadge;
+      config.bframeChallengeVisible = !!res.bframeChallengeVisible;
     } catch {}
   }
   loadConfig();
@@ -50,9 +59,10 @@
   browserAPI.storage.onChanged.addListener((changes, area) => {
     if (area === "local") {
       if (changes.autoSolve !== undefined) config.autoSolve = !!changes.autoSolve.newValue;
-      if (changes.humanCadence !== undefined) config.humanCadence = changes.humanCadence.newValue !== false;
+      if (changes.humanCadence !== undefined) config.humanCadence = !!changes.humanCadence.newValue;
+      if (changes.bframeChallengeVisible !== undefined) config.bframeChallengeVisible = !!changes.bframeChallengeVisible.newValue;
       if (changes.showStatusBadge !== undefined) {
-        config.showStatusBadge = changes.showStatusBadge.newValue !== false;
+        config.showStatusBadge = !!changes.showStatusBadge.newValue;
         const statusBadge = document.getElementById("captcha-solver-status-badge");
         if (!config.showStatusBadge && statusBadge) {
           statusBadge.className = "";
@@ -132,7 +142,7 @@
       hasAutoClicked = true;
 
       // Natural human hesitation before clicking checkbox
-      const delay = config.humanCadence ? (500 + Math.floor(Math.random() * 500)) : 250;
+      const delay = config.humanCadence ? (250 + Math.floor(Math.random() * 250)) : 50;
       await sleep(delay);
 
       const stillUnchecked = anchor.getAttribute("aria-checked") !== "true" && !anchor.classList.contains("recaptcha-checkbox-checked");
@@ -158,7 +168,12 @@
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-checked", "class"] });
 
     attachLogoClick();
-    setTimeout(tryAutoClick, 400);
+    setTimeout(tryAutoClick, 150);
+    try {
+      if (browserAPI.runtime?.id) {
+        browserAPI.runtime.sendMessage({ type: "preload" }, () => void browserAPI.runtime.lastError);
+      }
+    } catch {}
 
     browserAPI.storage.onChanged.addListener((changes, area) => {
       if (area === "local" && changes.autoSolve && changes.autoSolve.newValue) {
@@ -170,6 +185,7 @@
     // Message listener for shortcut triggers forwarded from background script
     browserAPI.runtime.onMessage.addListener((msg) => {
       if (msg && msg.type === "trigger-solve") {
+        if (config.bframeChallengeVisible) return;
         const anchor = $("#recaptcha-anchor");
         if (anchor) {
           const isChecked = anchor.getAttribute("aria-checked") === "true" || anchor.classList.contains("recaptcha-checkbox-checked");
@@ -180,11 +196,11 @@
       }
     });
 
-    // Keyboard shortcut within anchor frame (Alt+Shift+S or Alt+S)
+    // Keyboard shortcut within anchor frame (Alt+Shift+S)
     window.addEventListener("keydown", (e) => {
-      if ((e.altKey && e.shiftKey && (e.key === "S" || e.key === "s")) ||
-          (e.altKey && (e.key === "s" || e.key === "S"))) {
+      if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && (e.key === "S" || e.key === "s")) {
         e.preventDefault();
+        if (config.bframeChallengeVisible) return;
         const anchor = $("#recaptcha-anchor");
         if (anchor) {
           const isChecked = anchor.getAttribute("aria-checked") === "true" || anchor.classList.contains("recaptcha-checkbox-checked");
@@ -267,7 +283,11 @@
         box-shadow: 0 2px 8px rgba(0,0,0,0.25);
         pointer-events: none;
         z-index: 999999;
-        white-space: nowrap;
+        max-width: calc(100% - 24px);
+        box-sizing: border-box;
+        white-space: normal;
+        text-align: center;
+        line-height: 1.35;
         opacity: 0;
         transition: opacity 0.25s ease, transform 0.25s ease;
       }
@@ -595,7 +615,7 @@
       if (inputEl.tagName !== "INPUT") {
         inputEl = inputEl.querySelector("input") || inputEl;
       }
-      inputEl.focus();
+      safeFocus(inputEl);
       triggerClick(inputEl);
       setNativeValue(inputEl, text);
       inputEl.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
@@ -608,7 +628,7 @@
       if (inputEl.tagName !== "INPUT") {
         inputEl = inputEl.querySelector("input") || inputEl;
       }
-      inputEl.focus();
+      safeFocus(inputEl);
       triggerClick(inputEl);
       setNativeValue(inputEl, "");
       inputEl.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
@@ -617,7 +637,8 @@
       for (let i = 0; i < text.length; i++) {
         const char = text[i];
         const keyCode = char.charCodeAt(0);
-        const keyOpts = { key: char, code: `Digit${char}`, keyCode, which: keyCode, bubbles: true, composed: true };
+        const keyCodeName = char === " " ? "Space" : /\d/.test(char) ? `Digit${char}` : /^[a-z]$/i.test(char) ? `Key${char.toUpperCase()}` : "";
+        const keyOpts = { key: char, code: keyCodeName, keyCode, which: keyCode, bubbles: true, composed: true };
 
         inputEl.dispatchEvent(new KeyboardEvent("keydown", keyOpts));
         inputEl.dispatchEvent(new KeyboardEvent("keypress", keyOpts));
@@ -660,19 +681,21 @@
           const audioBtn = $("#recaptcha-audio-button") || (await waitFor("#recaptcha-audio-button", 3000));
           if (audioBtn) {
             updateStatus("Switching to audio challenge…", "normal", true);
-            await sleep(250 + Math.floor(Math.random() * 200));
+            if (config.humanCadence) {
+              await sleep(120 + Math.floor(Math.random() * 120));
+            }
             triggerClick(audioBtn);
-            await sleep(600);
+            await sleep(250);
 
             // Wait up to 2.5s for audio challenge to appear; retry click once if still not switched
             const switchDeadline = Date.now() + 2500;
             while (!isAudioActive() && Date.now() < switchDeadline) {
               if (isGoogleBlocked()) break;
-              await sleep(200);
+              await sleep(100);
             }
             if (!isAudioActive() && !isGoogleBlocked()) {
               triggerClick(audioBtn);
-              await sleep(500);
+              await sleep(250);
             }
           }
         }
@@ -683,7 +706,7 @@
         let audioUrl = findAudioPayloadUrl();
         const deadline = Date.now() + 14000;
         while (!audioUrl && Date.now() < deadline) {
-          await sleep(250);
+          await sleep(100);
           if (isGoogleBlocked()) {
             throw new Error("Google blocked audio challenges for your network. Please wait a few minutes.");
           }
@@ -703,7 +726,6 @@
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
             updateStatus("Downloading audio…", "normal", false);
-            await sleep(200 + Math.floor(Math.random() * 200));
             b64 = await fetchAudioRawBase64(audioUrl);
             if (b64) break;
           } catch (e) {
@@ -714,11 +736,11 @@
               if (reloadBtn) {
                 updateStatus("Refreshing audio challenge…", "normal", false);
                 triggerClick(reloadBtn);
-                await sleep(1200);
+                await sleep(600);
                 audioUrl = findAudioPayloadUrl();
                 const freshDeadline = Date.now() + 6000;
                 while (!audioUrl && Date.now() < freshDeadline) {
-                  await sleep(250);
+                  await sleep(100);
                   audioUrl = findAudioPayloadUrl();
                 }
                 if (!audioUrl) break;
@@ -760,10 +782,11 @@
         updateStatus(`Entering code: ${text}`, "normal", false);
         if (config.humanCadence) {
           await enterTextWithHumanCadence(input, text);
+          await sleep(150 + Math.floor(Math.random() * 120));
         } else {
           enterTextDirectly(input, text);
+          await sleep(50);
         }
-        await sleep(300 + Math.floor(Math.random() * 200));
 
         const verifyBtn = $("#recaptcha-verify-button") || $(".rc-button-default");
         if (verifyBtn) {
@@ -777,7 +800,7 @@
           let nextRoundNeeded = false;
 
           while (Date.now() - verifyStart < 6000) {
-            await sleep(400);
+            await sleep(150);
 
             if (isGoogleBlocked()) {
               throw new Error("Google blocked audio challenges for your network. Please wait a few minutes.");
@@ -806,10 +829,10 @@
             updateStatus("✓ Solved successfully!", "success", true);
             solverBtn.innerHTML = SUCCESS_ICON;
             hasAutoSolvedCurrentChallenge = false;
-            await sleep(2200);
+            await sleep(600);
           } else if (nextRoundNeeded || (isAudioActive() && round < 3)) {
             updateStatus(`Solving audio round ${round + 1}…`, "normal", true);
-            await sleep(1000);
+            await sleep(400);
             isSolving = false;
             return solve(round + 1);
           } else {
@@ -841,27 +864,54 @@
     // Click Trigger on solver button
     solverBtn.addEventListener("click", solve);
 
-    // Keyboard Shortcuts (Alt+Shift+S or Alt+S)
+    function isChallengeVisible() {
+      return isAudioActive() ||
+        !!($("#recaptcha-audio-button") && ($("#recaptcha-audio-button").offsetParent !== null)) ||
+        !!($(".rc-imageselect") && ($(".rc-imageselect").offsetParent !== null));
+    }
+
+    // Keyboard Shortcuts (Alt+Shift+S)
     window.addEventListener("keydown", (e) => {
-      if ((e.altKey && e.shiftKey && (e.key === "S" || e.key === "s")) ||
-          (e.altKey && (e.key === "s" || e.key === "S"))) {
+      if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && (e.key === "S" || e.key === "s")) {
         e.preventDefault();
-        solve();
+        if (isChallengeVisible()) {
+          solve();
+        }
       }
     });
 
     // Message listener for shortcut triggers forwarded from background script
     browserAPI.runtime.onMessage.addListener((msg) => {
       if (msg && msg.type === "trigger-solve") {
-        solve();
+        if (isChallengeVisible()) {
+          solve();
+        }
       }
     });
 
     // Active watcher for challenge appearance (Auto-Solve)
+    let lastChallengeVisible = null;
+    function syncChallengeVisibility(visible) {
+      if (visible !== lastChallengeVisible) {
+        lastChallengeVisible = visible;
+        try {
+          if (browserAPI.runtime?.id) {
+            browserAPI.storage.local.set({ bframeChallengeVisible: visible }).catch(() => {});
+          }
+        } catch {}
+      }
+    }
+
+    window.addEventListener("pagehide", () => syncChallengeVisibility(false));
+
     function checkAndAutoSolve() {
-      const challengeVisible = isAudioActive() ||
-        !!($("#recaptcha-audio-button") && ($("#recaptcha-audio-button").offsetParent !== null)) ||
-        !!($(".rc-imageselect") && ($(".rc-imageselect").offsetParent !== null));
+      if (!browserAPI.runtime?.id) {
+        clearInterval(autoCheckTimer);
+        autoObserver.disconnect();
+        return;
+      }
+      const challengeVisible = isChallengeVisible();
+      syncChallengeVisibility(challengeVisible);
 
       if (!challengeVisible) {
         hasAutoSolvedCurrentChallenge = false;
@@ -871,11 +921,12 @@
       if (!config.autoSolve || isSolving || hasAutoSolvedCurrentChallenge) return;
 
       hasAutoSolvedCurrentChallenge = true;
+      const autoDelay = config.humanCadence ? (200 + Math.floor(Math.random() * 200)) : 50;
       setTimeout(() => {
         if (config.autoSolve && !isSolving) {
           solve();
         }
-      }, 500 + Math.floor(Math.random() * 400));
+      }, autoDelay);
     }
 
     // Reset auto-solve lock when reload is clicked
@@ -890,7 +941,7 @@
     });
     autoObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "aria-hidden"] });
 
-    setInterval(checkAndAutoSolve, 400);
+    const autoCheckTimer = setInterval(checkAndAutoSolve, 400);
   }
 
   // =========================================================================

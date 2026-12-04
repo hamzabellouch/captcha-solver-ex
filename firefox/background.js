@@ -75,7 +75,7 @@ function Y3(e){
 async function loadPipeline(e, t) {
   const modelId = e || X3;
   reportProgress("Loading local AI model…");
-  let targetDevice = (t === "webgpu") ? "webgpu" : "wasm";
+  let targetDevice = (t === "webgpu" || (t === "auto" && typeof navigator !== "undefined" && !!navigator.gpu)) ? "webgpu" : "wasm";
   let a;
   if (targetDevice === "webgpu") {
     try {
@@ -125,22 +125,27 @@ async function decodeAudioPayload(e){
     throw new Error("Invalid audio stream (received HTML or truncated response).");
   }
   let rate=16000;
-  let offlineDecodeCtx=new OfflineAudioContext(1,rate,rate);
-  let bufferCopy=r.buffer.slice(0);
+  let offlineDecodeCtx=new OfflineAudioContext(1,1,rate);
+  let bufferCopy=(r.byteOffset===0&&r.byteLength===r.buffer.byteLength)?r.buffer:r.buffer.slice(r.byteOffset,r.byteOffset+r.byteLength);
+  let decodeTimer;
   let decoded=await Promise.race([
     offlineDecodeCtx.decodeAudioData(bufferCopy),
-    new Promise((_,reject)=>setTimeout(()=>reject(new Error("Audio decoding timed out")),15000))
-  ]);
+    new Promise((_,reject)=>{decodeTimer=setTimeout(()=>reject(new Error("Audio decoding timed out")),15000);})
+  ]).finally(()=>clearTimeout(decodeTimer));
+  if(decoded.sampleRate===rate&&decoded.numberOfChannels===1){
+    return decoded.getChannelData(0);
+  }
   let frameCount=Math.max(1,Math.ceil((decoded.duration||0)*rate));
   let off=new OfflineAudioContext(1,frameCount,rate);
   let src=off.createBufferSource();
   src.buffer=decoded;
   src.connect(off.destination);
   src.start();
+  let renderTimer;
   let rendered=await Promise.race([
     off.startRendering(),
-    new Promise((_,reject)=>setTimeout(()=>reject(new Error("Audio render timed out")),10000))
-  ]);
+    new Promise((_,reject)=>{renderTimer=setTimeout(()=>reject(new Error("Audio render timed out")),10000);})
+  ]).finally(()=>clearTimeout(renderTimer));
   return rendered.getChannelData(0);
 }
 const WORD_TO_DIGIT = {
@@ -175,7 +180,19 @@ function J3(text) {
   if (matchDigits && matchDigits.length > 0) {
     return matchDigits.join("");
   }
-  return converted.join("");
+  return converted.join(" ");
+}
+function isAllowedRecaptchaUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    return (
+      u.protocol === "https:" &&
+      (u.hostname === "www.google.com" || u.hostname === "www.recaptcha.net") &&
+      u.pathname.startsWith("/recaptcha/")
+    );
+  } catch {
+    return false;
+  }
 }
 async function Nv(){
   let{devicePref:r}=await sn.storage.local.get(["devicePref"]);
@@ -198,11 +215,14 @@ sn.runtime.onMessage.addListener((e,t,r)=>{
   if(e&&e.type==="fetch-audio"){
     (async()=>{
       try{
+        if(!isAllowedRecaptchaUrl(e.url))throw new Error("Blocked non-reCAPTCHA audio URL.");
         let resp=await fetch(e.url);
         if(!resp.ok)throw new Error("HTTP "+resp.status);
+        let contentType=(resp.headers.get("content-type")||"").toLowerCase();
+        if(contentType.includes("text/html"))throw new Error("Invalid audio response (received HTML).");
         let buf=await resp.arrayBuffer();
         let bytes=new Uint8Array(buf);
-        if(bytes.length<6000)throw new Error("Payload too small or truncated ("+bytes.length+" bytes)");
+        if(bytes.length<6000||bytes[0]===0x3C)throw new Error("Payload too small or truncated ("+bytes.length+" bytes)");
         let bin="";
         for(let i=0;i<bytes.length;i+=0x8000){bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));}
         r({base64:btoa(bin)});

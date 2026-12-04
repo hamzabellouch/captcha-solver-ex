@@ -75,7 +75,7 @@ function qD(e){
 async function loadPipeline(e, t) {
   const modelId = e || "whisper-tiny.en";
   reportProgress("Loading local AI model…");
-  let targetDevice = (t === "webgpu") ? "webgpu" : "wasm";
+  let targetDevice = (t === "webgpu" || (t === "auto" && typeof navigator !== "undefined" && !!navigator.gpu)) ? "webgpu" : "wasm";
   let a;
   if (targetDevice === "webgpu") {
     try {
@@ -124,22 +124,27 @@ async function decodeAudioPayload(e){
     throw new Error("Invalid audio stream (received HTML or truncated response).");
   }
   let rate=16000;
-  let offlineDecodeCtx=new OfflineAudioContext(1,rate,rate);
-  let bufferCopy=r.buffer.slice(0);
+  let offlineDecodeCtx=new OfflineAudioContext(1,1,rate);
+  let bufferCopy=(r.byteOffset===0&&r.byteLength===r.buffer.byteLength)?r.buffer:r.buffer.slice(r.byteOffset,r.byteOffset+r.byteLength);
+  let decodeTimer;
   let decoded=await Promise.race([
     offlineDecodeCtx.decodeAudioData(bufferCopy),
-    new Promise((_,reject)=>setTimeout(()=>reject(new Error("Audio decoding timed out")),15000))
-  ]);
+    new Promise((_,reject)=>{decodeTimer=setTimeout(()=>reject(new Error("Audio decoding timed out")),15000);})
+  ]).finally(()=>clearTimeout(decodeTimer));
+  if(decoded.sampleRate===rate&&decoded.numberOfChannels===1){
+    return decoded.getChannelData(0);
+  }
   let frameCount=Math.max(1,Math.ceil((decoded.duration||0)*rate));
   let off=new OfflineAudioContext(1,frameCount,rate);
   let src=off.createBufferSource();
   src.buffer=decoded;
   src.connect(off.destination);
   src.start();
+  let renderTimer;
   let rendered=await Promise.race([
     off.startRendering(),
-    new Promise((_,reject)=>setTimeout(()=>reject(new Error("Audio render timed out")),10000))
-  ]);
+    new Promise((_,reject)=>{renderTimer=setTimeout(()=>reject(new Error("Audio render timed out")),10000);})
+  ]).finally(()=>clearTimeout(renderTimer));
   return rendered.getChannelData(0);
 }
 chrome.runtime.onMessage.addListener((e,t,r)=>{

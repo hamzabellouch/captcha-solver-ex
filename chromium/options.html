@@ -13,11 +13,36 @@
       --card-bg: #ffffff;
       --text: #0f172a;
       --text-muted: #64748b;
+      --text-secondary: #334155;
       --border: #e2e8f0;
+      --divider: #f1f5f9;
       --input-border: #cbd5e1;
       --input-bg: #f8fafc;
+      --hover-bg: #f8fafc;
+      --badge-bg: #e6f4ea;
+      --badge-text: #137333;
       --success: #1e8e3e;
       --focus-ring: rgba(26, 115, 232, 0.2);
+      --modal-overlay: rgba(15, 23, 42, 0.45);
+    }
+    [data-theme="dark"] {
+      --primary: #60a5fa;
+      --primary-hover: #3b82f6;
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-secondary: #cbd5e1;
+      --border: #334155;
+      --divider: #334155;
+      --input-border: #475569;
+      --input-bg: #0f172a;
+      --hover-bg: #263349;
+      --badge-bg: rgba(34, 197, 94, 0.16);
+      --badge-text: #4ade80;
+      --success: #16a34a;
+      --focus-ring: rgba(96, 165, 250, 0.25);
+      --modal-overlay: rgba(2, 6, 23, 0.7);
     }
     body {
       font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -31,9 +56,15 @@
     .header {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 14px;
       margin-bottom: 24px;
       padding: 0 4px;
+    }
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
     }
     .header h1 {
       font-size: 22px;
@@ -51,8 +82,28 @@
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.3px;
-      background: #e6f4ea;
-      color: #137333;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+    }
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 50%;
+      background: var(--card-bg);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+    .icon-btn:hover {
+      background: var(--hover-bg);
+      border-color: var(--input-border);
+      color: var(--text);
     }
     /* Rounded Cards */
     .card {
@@ -62,7 +113,7 @@
       padding: 22px 24px;
       margin-bottom: 20px;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
-      transition: box-shadow 0.2s ease;
+      transition: box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
     }
     .card h2 {
       font-size: 16px;
@@ -74,14 +125,14 @@
       align-items: center;
       gap: 8px;
       padding-bottom: 8px;
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid var(--divider);
     }
     label {
       display: block;
       margin: 14px 0 6px;
       font-weight: 600;
       font-size: 13.5px;
-      color: #334155;
+      color: var(--text-secondary);
     }
     /* Capsule Inputs and Dropdowns */
     select, input[type="text"] {
@@ -105,9 +156,14 @@
       background-position: right 16px center;
       padding-right: 42px;
     }
+    [dir="rtl"] select {
+      background-position: left 16px center;
+      padding-left: 42px;
+      padding-right: 18px;
+    }
     select:focus, input[type="text"]:focus {
       border-color: var(--primary);
-      background-color: #ffffff;
+      background-color: var(--card-bg);
       box-shadow: 0 0 0 4px var(--focus-ring);
     }
     .checkbox-label {
@@ -122,7 +178,7 @@
       transition: background-color 0.15s ease;
     }
     .checkbox-label:hover {
-      background-color: #f8fafc;
+      background-color: var(--hover-bg);
     }
     .checkbox-label input[type="checkbox"] {
       margin-top: 3px;
@@ -207,76 +263,194 @@
       border-left: 4px solid var(--primary);
     }
     .privacy-notice {
-      background: #f8fafc;
-      border: 1px dashed #cbd5e1;
+      background: var(--bg);
+      border: 1px dashed var(--input-border);
       border-radius: 16px;
       font-size: 12.5px;
       color: var(--text-muted);
       line-height: 1.6;
       box-shadow: none;
     }
+    /* Settings Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--modal-overlay);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-dialog {
+      width: 100%;
+      max-width: 400px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px 24px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.2);
+      transform: translateY(8px) scale(0.98);
+      transition: transform 0.2s ease;
+    }
+    .modal-backdrop.open .modal-dialog {
+      transform: translateY(0) scale(1);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--divider);
+    }
+    .modal-header h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--text-muted);
+      border: none;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .modal-close:hover {
+      background: var(--hover-bg);
+      color: var(--text);
+    }
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .seg-btn {
+      padding: 9px 14px;
+      border-radius: 9999px;
+      border: 1.5px solid var(--input-border);
+      background: var(--input-bg);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .seg-btn:hover {
+      background: var(--hover-bg);
+    }
+    .seg-btn.active {
+      border-color: var(--primary);
+      background: var(--primary);
+      color: #ffffff;
+    }
   </style>
 </head>
 <body>
 
   <div class="header">
-    <img src="icons/icon-48.png" alt="Captcha Solver Logo" width="38" height="38" style="vertical-align: middle;">
-    <h1>Captcha Solver <span class="badge">New</span></h1>
+    <div class="header-brand">
+      <img src="icons/icon-48.png" alt="Captcha Solver Logo" width="38" height="38" style="vertical-align: middle;">
+      <h1>Captcha Solver <span class="badge" data-i18n="badge">New</span></h1>
+    </div>
+    <button type="button" class="icon-btn" id="openPreferences" title="Preferences" aria-label="Preferences">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
   </div>
 
   <div class="card">
-    <h2>Accessibility & Automation</h2>
+    <h2 data-i18n="accessibilityTitle">Accessibility & Automation</h2>
 
     <label class="checkbox-label">
       <input type="checkbox" id="autoSolve">
       <div>
-        <strong>Auto-Solve CAPTCHA on Detection</strong>
-        <small>Automatically clicks "I'm not a robot", switches to audio challenge, and transcribes locally with AI—completely hands-free.</small>
-      </div>
-    </label>
-
-
-    <label class="checkbox-label">
-      <input type="checkbox" id="humanCadence" checked>
-      <div>
-        <strong>Simulate Human Typing Cadence</strong>
-        <small>Enters digits with natural hesitation and keyboard events to prevent Google bot-detection blocks.</small>
+        <strong data-i18n="autoSolveTitle">Auto-Solve CAPTCHA on Detection</strong>
+        <small data-i18n="autoSolveDesc">Automatically clicks "I'm not a robot", switches to audio challenge, and transcribes locally with AI completely hands-free.</small>
       </div>
     </label>
 
     <label class="checkbox-label">
-      <input type="checkbox" id="showStatusBadge" checked>
+      <input type="checkbox" id="humanCadence">
       <div>
-        <strong>Show Floating Status Badge</strong>
-        <small>Displays floating status capsules (e.g. "Transcribing locally...") during challenge solving.</small>
+        <strong data-i18n="humanCadenceTitle">Simulate Human Typing Cadence</strong>
+        <small data-i18n="humanCadenceDesc">Enters digits with natural hesitation and keyboard events to prevent Google bot-detection blocks.</small>
+      </div>
+    </label>
+
+    <label class="checkbox-label">
+      <input type="checkbox" id="showStatusBadge">
+      <div>
+        <strong data-i18n="showStatusBadgeTitle">Show Floating Status Badge</strong>
+        <small data-i18n="showStatusBadgeDesc">Displays floating status capsules (e.g. "Transcribing locally...") during challenge solving.</small>
       </div>
     </label>
   </div>
 
   <div class="card">
-    <h2>Local AI</h2>
-
-    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 12px 16px; background: rgba(30, 142, 62, 0.08); border: 1px solid rgba(30, 142, 62, 0.22); border-radius: 12px; color: #1e8e3e; font-size: 13px; font-weight: 500;">
-      <span style="font-size: 16px;">⚡</span>
-      <span><strong>Whisper Tiny English (Offline Bundled):</strong> 100% pre-installed inside the extension files. High-accuracy English recognition, zero downloads, zero waiting, and works completely offline out-of-the-box.</span>
-    </div>
-
-    <label for="devicePref">Hardware Acceleration</label>
-    <select id="devicePref">
-      <option value="auto" selected>Auto – Recommended</option>
-      <option value="webgpu">WebGPU (Hardware GPU accelerated, sub-second)</option>
-      <option value="wasm">WebAssembly CPU (Universal compatibility)</option>
+    <h2 data-i18n="hardwareTitle">Hardware Acceleration</h2>
+    <select id="devicePref" aria-label="Hardware Acceleration">
+      <option value="auto" selected data-i18n="deviceAuto">Auto – Recommended</option>
+      <option value="webgpu" data-i18n="deviceWebgpu">WebGPU (Hardware GPU accelerated, sub-second)</option>
+      <option value="wasm" data-i18n="deviceWasm">WebAssembly CPU (Universal compatibility)</option>
     </select>
-    <small>WebGPU runs sub-second transcriptions on modern GPUs, with seamless WebAssembly CPU fallback.</small>
+    <small data-i18n="hardwareDesc">WebGPU runs sub-second transcriptions on modern GPUs, with seamless WebAssembly CPU fallback.</small>
   </div>
 
   <div class="card privacy-notice">
-    <strong>Privacy & Offline Guarantee:</strong>
-    Everything runs inside your web browser. No API keys, no accounts, no advertisements, and zero tracking.
+    <strong data-i18n="privacyTitle">Privacy & Offline Guarantee:</strong>
+    <span data-i18n="privacyDesc">Everything runs inside your web browser using the pre-installed Whisper Tiny English model 100% offline with zero downloads, no API keys, no accounts, no advertisements, and zero tracking.</span>
   </div>
 
   <div class="actions">
-    <button type="button" class="primary" id="save">Save Settings</button>
+    <button type="button" class="primary" id="save" data-i18n="saveBtn">Save Settings</button>
+  </div>
+
+  <div class="modal-backdrop" id="prefModal" role="dialog" aria-modal="true" aria-labelledby="prefModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="prefModalTitle" data-i18n="modalTitle">Interface Settings</h2>
+        <button type="button" class="modal-close" id="closePreferences" aria-label="Close">&times;</button>
+      </div>
+
+      <label for="uiLang" data-i18n="languageLabel">Language</label>
+      <select id="uiLang">
+        <option value="en">English</option>
+        <option value="ar">العربية</option>
+        <option value="fr">Français</option>
+      </select>
+
+      <label data-i18n="themeLabel" style="margin-top: 16px;">Appearance</label>
+      <div class="segmented" role="group" aria-label="Appearance">
+        <button type="button" class="seg-btn active" id="themeLight" data-theme-value="light">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+          <span data-i18n="themeLight">Light</span>
+        </button>
+        <button type="button" class="seg-btn" id="themeDark" data-theme-value="dark">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          <span data-i18n="themeDark">Dark</span>
+        </button>
+      </div>
+    </div>
   </div>
 
   <script src="options.js"></script>

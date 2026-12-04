@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Captcha solver",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "description": "Accessibility tool: transcribes audio CAPTCHAs 100% on your device with local Whisper AI. Zero external APIs, zero tracking.",
   "icons": {
     "16": "icons/icon-16.png",

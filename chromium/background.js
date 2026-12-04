@@ -31,7 +31,7 @@ async function ensureOffscreen() {
 }
 
 // Handshake to ensure offscreen.js module has finished parsing and registered onMessage
-async function waitForOffscreenReady(maxRetries = 35, delayMs = 120) {
+async function waitForOffscreenReady(maxRetries = 50, delayMs = 50) {
   for (let i = 0; i < maxRetries; i++) {
     try {
       const pingResp = await chrome.runtime.sendMessage({ target: "offscreen", type: "ping" });
@@ -87,7 +87,30 @@ function normalize(text) {
   if (matchDigits && matchDigits.length > 0) {
     return matchDigits.join("");
   }
-  return converted.join("");
+  return converted.join(" ");
+}
+
+function isAllowedRecaptchaUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    return (
+      u.protocol === "https:" &&
+      (u.hostname === "www.google.com" || u.hostname === "www.recaptcha.net") &&
+      u.pathname.startsWith("/recaptcha/")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function openOptionsPageSafe() {
+  if (chrome.runtime.openOptionsPage) {
+    Promise.resolve(chrome.runtime.openOptionsPage()).catch(() => {
+      chrome.tabs.create({ url: chrome.runtime.getURL("options.html") });
+    });
+  } else {
+    chrome.tabs.create({ url: chrome.runtime.getURL("options.html") });
+  }
 }
 
 async function askOffscreen(payload) {
@@ -137,11 +160,20 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg && msg.type === "fetch-audio") {
     (async () => {
       try {
+        if (!isAllowedRecaptchaUrl(msg.url)) {
+          throw new Error("Blocked non-reCAPTCHA audio URL.");
+        }
         const resp = await fetch(msg.url);
         if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const contentType = (resp.headers.get("content-type") || "").toLowerCase();
+        if (contentType.includes("text/html")) {
+          throw new Error("Invalid audio response (received HTML).");
+        }
         const buf = await resp.arrayBuffer();
         const bytes = new Uint8Array(buf);
-        if (bytes.length < 6000) throw new Error("Audio payload too small or truncated (" + bytes.length + " bytes)");
+        if (bytes.length < 6000 || bytes[0] === 0x3C) {
+          throw new Error("Audio payload too small or truncated (" + bytes.length + " bytes)");
+        }
         let bin = "";
         for (let i = 0; i < bytes.length; i += 0x8000) {
           bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
@@ -154,11 +186,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true; // Keep channel open for async response
   }
   if (msg && msg.type === "open-options") {
-    if (chrome.runtime.openOptionsPage) {
-      chrome.runtime.openOptionsPage();
-    } else {
-      chrome.tabs.create({ url: chrome.runtime.getURL("options.html") });
-    }
+    openOptionsPageSafe();
     sendResponse({ ok: true });
     return false; // Synchronous response, do not return true
   }
@@ -177,7 +205,7 @@ chrome.commands?.onCommand?.addListener((command) => {
 
 // Open options page when extension icon in toolbar is clicked
 chrome.action?.onClicked?.addListener(() => {
-  chrome.runtime.openOptionsPage();
+  openOptionsPageSafe();
 });
 
 // Download/cache the model automatically on install & startup so solving is always immediate
