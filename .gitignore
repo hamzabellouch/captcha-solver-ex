@@ -1,35 +1,78 @@
-# OS generated files
+# Operating System Files
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+[Dd]esktop.ini
+$RECYCLE.BIN/
 .DS_Store
 .DS_Store?
 ._*
 .Spotlight-V100
 .Trashes
-ehthumbs.db
-Thumbs.db
-desktop.ini
 
-# Editor and IDE directories
-.vscode/
+# Editor & IDE Directories / Files
 .idea/
+.vscode/
+*.swp
+*.swo
+*~
 *.sublime-project
 *.sublime-workspace
 
-# Build and package archives
-*.zip
+# Environment Variables, Secrets & Credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pkcs12
+*.pfx
+*.p12
+*.cer
+*.crt
+credentials.json
+token.json
+id_rsa*
+*.pub
+
+# Compressed archives & package releases
 *.crx
 *.xpi
+*.zip
+*.tar
 *.tar.gz
+*.tgz
+*.rar
+*.7z
 
-# Node / Python temp files
+# Node / Package manager (if ever used)
 node_modules/
-__pycache__/
-*.py[cod]
-*$py.class
-.env
-.env.local
-
-# Logs and runtime metadata
-*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
+
+# Build outputs & caches
+dist/
+build/
+out/
+.cache/
+tmp/
+temp/
+_metadata/
+
+# Log files
+*.log
+
+# AI / Assistant Scratchpads
+.system_generated/
+scratch/
+
+# Project-specific ignores
+desktop.ini
+__pycache__/
+*.py[cod]
+*$py.class
+.env.local
